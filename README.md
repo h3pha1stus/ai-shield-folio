@@ -1,0 +1,77 @@
+# AI Shield-Folio · GitHub 배포용 프로토타입
+
+한국어 반응형 모의투자 웹 앱입니다. 한국 주식, 미국 주식, Upbit 원화마켓을 탐색하고, 프로필 범위에 맞춘 가상 운용자금으로 매수·매도, 포트폴리오 평가, 거래 기록, 학습 퀴즈와 투자 일지를 사용할 수 있습니다.
+
+## 먼저 알아둘 점
+
+- 페이지는 실제 증권사나 코인 거래소로 주문을 보내지 않습니다.
+- 10만 원 보호 한도는 첫 투자 한 번에 연결되는 **교육용 모의 손실보전 계산**입니다. 실제 계약, 회사의 법적 보전 의무, 현금 지급을 만들지 않습니다.
+- 주식 시세는 KIS Open API 권한과 계정 설정에 따라 표시 범위와 지연 정도가 달라질 수 있습니다. Upbit는 공개 시세를 조회합니다. 미국 주식의 원화 환산과 공급자 종목 검색에는 Twelve Data 키가 필요합니다.
+- API가 연결되기 전 화면의 예시 가격과 1달러당 1,400원 환율은 실제 시세가 아닙니다. 예시 가격으로도 매매 연습을 할 수 있지만, 화면에 예시 가격으로 구분합니다.
+- 게스트 연습 데이터는 사용하는 브라우저에 저장됩니다. Supabase 이메일 인증을 연결하고 로그인하면 사용자별 상태가 저장되어 다른 기기에서도 이어갈 수 있습니다. Supabase URL과 publishable key가 없는 현재 기본 설정에서는 이메일 계정 로그인이 활성화되지 않습니다.
+
+## GitHub Pages에 올리기
+
+1. 이 폴더의 파일을 새 GitHub 저장소의 루트에 업로드합니다.
+2. 저장소의 Settings → Pages에서 배포 브랜치와 루트 폴더를 지정합니다.
+3. Supabase에 아래 데이터베이스 스키마와 Edge Function을 배포합니다.
+4. Supabase 대시보드에서 Edge Function secrets를 등록합니다.
+5. config.js에 Supabase Project URL과 publishable key를 입력합니다. 비밀 키는 절대 config.js나 GitHub에 넣지 않습니다.
+6. Supabase Auth에서 Email provider를 활성화하고, URL Configuration의 Site URL과 허용 Redirect URL에 실제 GitHub Pages 주소를 등록합니다.
+
+프로필 범위를 선택하고 시작하면 추가 시작 화면에 막히지 않고 대시보드로 이동합니다. 대시보드의 첫 투자 안내에서 보호 종목을 확인할 수 있습니다.
+
+정적 HTML은 빌드 도구 없이 배포할 수 있습니다. Supabase 프로젝트 설정이 없으면 로컬 게스트 데모로 열리고, 실제 공급자 시세는 연결되지 않았다고 표시됩니다.
+
+## Supabase 연결
+
+필요 도구는 Supabase CLI입니다. 저장소 루트에서 다음 순서로 실행합니다.
+
+    supabase login
+    supabase link --project-ref YOUR_PROJECT_REF
+    supabase db push
+    supabase functions deploy market-data
+
+시세·AI 공급자 키를 Supabase Secrets로 등록합니다. supabase/.env.example의 변수 이름을 사용해 로컬 비밀 파일을 만들고, 그 파일은 Git에 올리지 않습니다.
+
+    supabase secrets set KIS_APP_KEY=YOUR_KIS_APP_KEY KIS_APP_SECRET=YOUR_KIS_APP_SECRET
+    supabase secrets set TWELVEDATA_API_KEY=YOUR_TWELVEDATA_KEY
+    supabase secrets set OPENAI_API_KEY=YOUR_OPENAI_KEY OPENAI_MODEL=gpt-6.2-sol
+
+선택적으로 APP_ALLOWED_ORIGIN을 실제 사이트 주소로 설정해 Edge Function의 CORS 출처를 제한할 수 있습니다. 공개 배포 전에는 시세 프록시에 캐시와 요청량 제한을 추가하세요.
+
+config.js 설정 예시:
+
+    window.APP_CONFIG = {
+      supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
+      supabaseAnonKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
+      marketFunctionUrl: "",
+      demoQuotes: false
+    };
+
+실제 시세 연결 후에는 demoQuotes를 false로 바꿔 예시 가격 매매를 막으세요. marketFunctionUrl을 비워두면 Supabase 프로젝트 주소에서 /functions/v1/market-data를 자동으로 사용합니다. 브라우저 설정에는 공개 가능한 Supabase publishable/anon key만 둡니다. KIS, Twelve Data, OpenAI 키와 Supabase service-role key는 서버 secrets에만 저장합니다.
+
+## 이메일 계정 연결
+
+가입과 로그인은 Supabase Auth의 이메일·비밀번호 방식입니다. 회원가입 이메일 확인이 켜져 있다면 인증 메일을 확인한 다음 로그인하세요. GitHub Pages의 정확한 사이트 주소를 Supabase URL Configuration의 Site URL과 Redirect URL 허용 목록에 등록해야 이메일 인증 후 돌아올 수 있습니다. [Supabase Redirect URLs 안내](https://supabase.com/docs/guides/auth/redirect-urls)
+
+## 관리자 계정
+
+1. Supabase Auth에서 관리자 계정을 생성합니다.
+2. Supabase Dashboard의 사용자 편집 화면에서 해당 사용자의 app_metadata에 {"role":"admin"}을 설정합니다.
+3. 그 계정으로 사이트에 로그인하고 관리자 모드를 엽니다.
+
+SQL은 일반 사용자가 자기 user_states 행만 읽고 쓸 수 있게 제한합니다. 관리자 RPC는 프로필 범위, 거래 횟수, 모의 보호 정산 누계만 반환합니다. 이메일이나 계좌정보는 관리자 목록에 노출하지 않습니다. 로컬 게스트 관리자 화면의 수정 내용은 해당 브라우저에만 적용됩니다.
+
+## 현재 기능
+
+- 한국·미국 주식 및 Upbit KRW 코인 시세 조회, 검색·시장별 탐색
+- 프로필 범위별 모의 시작자금, 가상 금액 매수·매도, 수수료, 평가손익
+- 첫 거래에 한 번 연결하는 관리자 지정 주식 보호와 최대 한도 자동 모의 정산
+- AI 연결 시 프로필 범위와 포트폴리오 요약 기반 학습 피드백; 연결 전 규칙 기반 피드백
+- 학습 카드, 개념 퀴즈, 투자 일지, JSON 내보내기
+- Supabase Auth, 사용자별 저장, 관리자 보호종목·보호한도 편집, 관리자 집계 화면
+- 휴대전화 화면용 반응형 레이아웃과 상단의 자동·모바일·태블릿·데스크톱 폭 미리보기
+- 이메일 회원가입·로그인과 계정별 진행상태 자동 저장 (Supabase 설정 후 활성화)
+
+시장 데이터 공급자의 사용 약관, 시세 표시 권한, 호출량 제한을 확인한 뒤 공개 사이트에 연결하세요. 환율·시세는 모의 평가용이며 체결 가격을 보장하지 않습니다. 실제 금융상품 제공이나 손실 보전 기능은 구현되어 있지 않습니다.
