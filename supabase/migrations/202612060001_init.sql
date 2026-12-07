@@ -10,11 +10,6 @@ create table if not exists public.user_states (
 
 alter table public.user_states enable row level security;
 
--- Explicit Data API grants; RLS below limits every user to their own row.
-grant usage on schema public to authenticated;
-revoke all on table public.user_states from anon, authenticated;
-grant select, insert, update on table public.user_states to authenticated;
-
 drop policy if exists "Users can read own practice state" on public.user_states;
 create policy "Users can read own practice state"
   on public.user_states for select to authenticated
@@ -46,10 +41,6 @@ on conflict (key) do nothing;
 
 alter table public.app_settings enable row level security;
 
--- Signed-in users can read settings; RLS limits writes to admins.
-revoke all on table public.app_settings from anon, authenticated;
-grant select, insert, update on table public.app_settings to authenticated;
-
 create or replace function public.is_app_admin()
 returns boolean
 language sql
@@ -59,9 +50,6 @@ set search_path = public
 as $$
   select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false);
 $$;
-
-revoke all on function public.is_app_admin() from public, anon;
-grant execute on function public.is_app_admin() to authenticated;
 
 drop policy if exists "Signed-in users can read public settings" on public.app_settings;
 create policy "Signed-in users can read public settings"

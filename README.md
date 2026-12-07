@@ -9,29 +9,29 @@
 - 시세 API는 기본적으로 꺼져 있습니다. 별도 API 설정 없이도 예시 가격으로 모의투자, 포트폴리오, 거래 기록, 학습 기능을 사용할 수 있습니다. 화면에는 예시 가격과 환율임을 표시합니다.
 - 실제 시세를 공개 사이트에 표시하기 전에는 공급자의 이용 약관, 외부 표시 권한, 거래소 라이선스, API 호출 제한을 확인해야 합니다. 공급자를 정한 뒤 서버 설정에서 시장별로 활성화할 수 있습니다.
 - API가 연결되기 전 화면의 예시 가격과 1달러당 1,400원 환율은 실제 시세가 아닙니다. 예시 가격으로도 매매 연습을 할 수 있지만, 화면에 예시 가격으로 구분합니다.
-- 게스트 연습 데이터는 사용하는 브라우저에 저장됩니다. Supabase 이메일 계정으로 로그인하면 사용자별 상태를 저장해 다른 기기에서도 이어갈 수 있습니다. `config.js`에는 이 프로젝트의 Supabase Project URL과 브라우저용 publishable key가 설정되어 있습니다.
+- 게스트 연습 데이터는 사용하는 브라우저에 저장됩니다. Supabase 이메일 인증을 연결하고 로그인하면 사용자별 상태가 저장되어 다른 기기에서도 이어갈 수 있습니다. Supabase URL과 publishable key가 없는 현재 기본 설정에서는 이메일 계정 로그인이 활성화되지 않습니다.
 
 ## GitHub Pages에 올리기
 
 1. 이 폴더의 파일을 새 GitHub 저장소의 루트에 업로드합니다.
 2. 저장소의 Settings → Pages에서 배포 브랜치와 루트 폴더를 지정합니다.
-3. Supabase SQL Editor에서 `supabase/schema.sql`을 한 번 실행해 사용자별 저장 테이블과 접근 정책을 만듭니다.
-4. Supabase Auth의 URL Configuration에서 Site URL과 허용 Redirect URL에 실제 GitHub Pages 주소를 등록합니다.
-5. 회원가입 후 이메일 인증을 완료하고 로그인합니다. 비밀 키나 service-role key는 절대 `config.js`나 GitHub에 넣지 않습니다.
+3. Supabase에 아래 데이터베이스 스키마와 Edge Function을 배포합니다.
+4. Supabase 대시보드에서 Edge Function secrets를 등록합니다.
+5. config.js에 Supabase Project URL과 publishable key를 입력합니다. 비밀 키는 절대 config.js나 GitHub에 넣지 않습니다.
+6. Supabase Auth에서 Email provider를 활성화하고, URL Configuration의 Site URL과 허용 Redirect URL에 실제 GitHub Pages 주소를 등록합니다.
 
 프로필 범위를 선택하고 시작하면 추가 시작 화면에 막히지 않고 대시보드로 이동합니다. 대시보드의 첫 투자 안내에서 보호 종목을 확인할 수 있습니다.
 
-정적 HTML은 빌드 도구 없이 배포할 수 있습니다. 시세 API는 비활성화된 상태로 유지되며, Supabase 로그인과 사용자별 저장은 위 데이터베이스 및 Auth 설정을 마친 뒤 사용할 수 있습니다.
+정적 HTML은 빌드 도구 없이 배포할 수 있습니다. Supabase 프로젝트 설정이 없으면 로컬 게스트 데모로 열리고, 실제 공급자 시세는 연결되지 않았다고 표시됩니다.
 
 ## Supabase 연결
 
-이메일 로그인과 계정 동기화에는 Edge Function 배포가 필요하지 않습니다. Supabase CLI를 사용하는 경우 저장소 루트에서 다음 명령으로 데이터베이스 스키마를 배포할 수 있습니다.
+필요 도구는 Supabase CLI입니다. 저장소 루트에서 다음 순서로 실행합니다.
 
     supabase login
     supabase link --project-ref YOUR_PROJECT_REF
     supabase db push
-
-실시간 시세 API를 나중에 연결할 때만 `market-data` Edge Function을 배포하고 해당 공급자의 secrets를 설정합니다.
+    supabase functions deploy market-data
 
 시세 API는 현재 비활성화 상태입니다. Supabase 연결 후에도 API를 켜기 전까지 화면은 예시 가격으로 동작합니다. 나중에 공급자를 정하면 먼저 시장별 공급자와 시세 표시 권한을 확인한 다음, `supabase/.env.example`의 설정을 Supabase Secrets에 등록합니다. 비밀 파일은 Git에 올리지 않습니다.
 
@@ -58,7 +58,15 @@
 
     supabase secrets set MARKET_DATA_ENABLED=true CRYPTO_QUOTE_PROVIDER=UPBIT
 
-    supabase secrets set OPENAI_API_KEY=YOUR_OPENAI_KEY OPENAI_MODEL=gpt-6.2-sol
+AI 피드백은 `market-data` Edge Function의 `insight` 요청으로 제공됩니다. 주식·코인 시세 API와 별도이며 `MARKET_DATA_ENABLED=false`인 상태에서도 사용할 수 있습니다. Supabase Dashboard의 Edge Function Secrets에 `OPENAI_API_KEY`를 등록하세요. 기본 모델은 `gpt-6.2-sol`이며, 필요할 때 `OPENAI_MODEL` secret으로 변경할 수 있습니다. OpenAI 키를 `config.js`, GitHub 또는 HTML에 넣지 마세요.
+
+`market-data` 함수가 아직 배포되지 않았다면 저장소 루트에서 다음을 실행합니다.
+
+    supabase functions deploy market-data
+
+함수가 이미 배포되어 있다면 코드를 다시 배포하지 않아도 됩니다. Supabase는 새 secret을 저장한 뒤 Edge Function에서 바로 읽을 수 있게 합니다. 로그인한 계정으로 프로필 설정을 마치고 대시보드에서 **분석 새로고침**을 누르면 AI 피드백을 요청합니다. 게스트 계정에는 규칙 기반 피드백이 표시됩니다.
+
+AI 요청에는 선택한 소득·자산·운용 범위와 현금 비중, 보유 자산의 시장별 비중·손익률만 포함합니다. 이메일, 계정 ID, 종목명, 원 단위 잔액은 OpenAI 요청에 포함하지 않으며, Responses API 요청은 `store: false`로 보냅니다.
 
 선택적으로 APP_ALLOWED_ORIGIN을 실제 사이트 주소로 설정해 Edge Function의 CORS 출처를 제한할 수 있습니다. 공개 배포 전에는 시세 프록시에 캐시와 요청량 제한을 추가하세요.
 
