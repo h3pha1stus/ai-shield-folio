@@ -6,7 +6,8 @@
 
 - 페이지는 실제 증권사나 코인 거래소로 주문을 보내지 않습니다.
 - 10만 원 보호 한도는 첫 투자 한 번에 연결되는 **교육용 모의 손실보전 계산**입니다. 실제 계약, 회사의 법적 보전 의무, 현금 지급을 만들지 않습니다.
-- 주식 시세는 KIS Open API 권한과 계정 설정에 따라 표시 범위와 지연 정도가 달라질 수 있습니다. Upbit는 공개 시세를 조회합니다. 미국 주식의 원화 환산과 공급자 종목 검색에는 Twelve Data 키가 필요합니다.
+- 시세 API는 기본적으로 꺼져 있습니다. 별도 API 설정 없이도 예시 가격으로 모의투자, 포트폴리오, 거래 기록, 학습 기능을 사용할 수 있습니다. 화면에는 예시 가격과 환율임을 표시합니다.
+- 실제 시세를 공개 사이트에 표시하기 전에는 공급자의 이용 약관, 외부 표시 권한, 거래소 라이선스, API 호출 제한을 확인해야 합니다. 공급자를 정한 뒤 서버 설정에서 시장별로 활성화할 수 있습니다.
 - API가 연결되기 전 화면의 예시 가격과 1달러당 1,400원 환율은 실제 시세가 아닙니다. 예시 가격으로도 매매 연습을 할 수 있지만, 화면에 예시 가격으로 구분합니다.
 - 게스트 연습 데이터는 사용하는 브라우저에 저장됩니다. Supabase 이메일 인증을 연결하고 로그인하면 사용자별 상태가 저장되어 다른 기기에서도 이어갈 수 있습니다. Supabase URL과 publishable key가 없는 현재 기본 설정에서는 이메일 계정 로그인이 활성화되지 않습니다.
 
@@ -32,10 +33,31 @@
     supabase db push
     supabase functions deploy market-data
 
-시세·AI 공급자 키를 Supabase Secrets로 등록합니다. supabase/.env.example의 변수 이름을 사용해 로컬 비밀 파일을 만들고, 그 파일은 Git에 올리지 않습니다.
+시세 API는 현재 비활성화 상태입니다. Supabase 연결 후에도 API를 켜기 전까지 화면은 예시 가격으로 동작합니다. 나중에 공급자를 정하면 먼저 시장별 공급자와 시세 표시 권한을 확인한 다음, `supabase/.env.example`의 설정을 Supabase Secrets에 등록합니다. 비밀 파일은 Git에 올리지 않습니다.
 
-    supabase secrets set KIS_APP_KEY=YOUR_KIS_APP_KEY KIS_APP_SECRET=YOUR_KIS_APP_SECRET
-    supabase secrets set TWELVEDATA_API_KEY=YOUR_TWELVEDATA_KEY
+기본 설정은 다음과 같습니다.
+
+    MARKET_DATA_ENABLED=false
+    KR_QUOTE_PROVIDER=none
+    US_QUOTE_PROVIDER=none
+    CRYPTO_QUOTE_PROVIDER=none
+    FX_PROVIDER=none
+    US_SEARCH_PROVIDER=none
+
+시세 API를 나중에 연결할 때 `MARKET_DATA_ENABLED=true`로 켜고, 해당 공급자만 시장별 변수에 설정합니다. 현재 코드에는 한국·미국 주식용 KIS 어댑터, Upbit 원화 코인 시세 어댑터, Twelve Data 환율 및 미국 종목 검색 어댑터가 준비되어 있습니다. 새 미국 주식 공급자는 선택 후 별도 어댑터로 추가합니다.
+
+| 데이터 | 설정 변수 | 기본값 | 현재 준비된 공급자 |
+| --- | --- | --- | --- |
+| 한국 주식 | `KR_QUOTE_PROVIDER` | `none` | `KIS` |
+| 미국 주식 | `US_QUOTE_PROVIDER` | `none` | `KIS` 또는 나중에 선택할 공급자 어댑터 |
+| 코인 | `CRYPTO_QUOTE_PROVIDER` | `none` | `UPBIT` |
+| USD/KRW 환율 | `FX_PROVIDER` | `none` | `TWELVEDATA` |
+| 미국 종목 검색 | `US_SEARCH_PROVIDER` | `none` | `TWELVEDATA` |
+
+예를 들어 API 연결을 시작할 때 원하는 마켓만 켤 수 있습니다. 이때 `config.js`의 `marketDataEnabled`도 `true`로 바꿔야 브라우저가 시세 함수를 호출합니다. 공개 화면에 실제 시세를 표시할 권한과 공급자 설정을 확인한 뒤 실행하세요.
+
+    supabase secrets set MARKET_DATA_ENABLED=true CRYPTO_QUOTE_PROVIDER=UPBIT
+
     supabase secrets set OPENAI_API_KEY=YOUR_OPENAI_KEY OPENAI_MODEL=gpt-6.2-sol
 
 선택적으로 APP_ALLOWED_ORIGIN을 실제 사이트 주소로 설정해 Edge Function의 CORS 출처를 제한할 수 있습니다. 공개 배포 전에는 시세 프록시에 캐시와 요청량 제한을 추가하세요.
@@ -46,10 +68,11 @@ config.js 설정 예시:
       supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
       supabaseAnonKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
       marketFunctionUrl: "",
-      demoQuotes: false
+      marketDataEnabled: false,
+      demoQuotes: true
     };
 
-실제 시세 연결 후에는 demoQuotes를 false로 바꿔 예시 가격 매매를 막으세요. marketFunctionUrl을 비워두면 Supabase 프로젝트 주소에서 /functions/v1/market-data를 자동으로 사용합니다. 브라우저 설정에는 공개 가능한 Supabase publishable/anon key만 둡니다. KIS, Twelve Data, OpenAI 키와 Supabase service-role key는 서버 secrets에만 저장합니다.
+실제 시세를 연결한 뒤에는 `marketDataEnabled`를 true로 바꾸고, 실제 공급자 시세가 없는 종목에는 예시 가격이 섞이지 않도록 `demoQuotes`를 false로 바꾸세요. `marketFunctionUrl`을 비워두면 Supabase 프로젝트 주소에서 `/functions/v1/market-data`를 자동으로 사용합니다. 브라우저 설정에는 공개 가능한 Supabase publishable/anon key만 둡니다. 공급자 키, OpenAI 키와 Supabase service-role key는 서버 secrets에만 저장합니다.
 
 ## 이메일 계정 연결
 
